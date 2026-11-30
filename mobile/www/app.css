@@ -452,3 +452,12 @@ input[type=date].input { -webkit-appearance: none; appearance: none; width: 100%
 .sel-bar .btn { min-height: 48px; }
 .sel-bar .btn:disabled { opacity: .45; }
 .sel-bar .btn.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+/* ---------- barang pesanan wajib dari menu Produk ---------- */
+.linked-name { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }
+.linked-name b { min-width: 0; overflow-wrap: anywhere; }
+.linked-name .tag { flex-shrink: 0; font-size: .72rem; font-weight: 700; padding: 4px 8px; border-radius: 999px; background: var(--ok-soft, #e3f3ea); color: var(--ok, #1f7a4d); }
+.alert.unlinked { display: grid; gap: 4px; }
+.alert.unlinked .btn { justify-self: start; width: auto; }
+.empty-items { text-align: center; display: grid; gap: 6px; justify-items: center; padding: 26px 18px; }
+.empty-items .big { font-size: 2rem; }

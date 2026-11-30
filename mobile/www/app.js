@@ -1407,7 +1407,7 @@ async function viewOrderForm(id) {
     o = JSON.parse(JSON.stringify(o));
   } else {
     const ev0 = curEv();
-    o = { id: 'o_' + uid(), code: eventCode(ev0), eventId: ev0?.id || '', customerId: viewOrderForm.presetCustomer || '', trip: ev0?.name || '', status: 'baru', source: 'wa', items: [blankItem(ev0)], receipts: [], shipping: '', discount: '', note: '', pic: ME.id, picName: ME.name, createdAt: Date.now() };
+    o = { id: 'o_' + uid(), code: eventCode(ev0), eventId: ev0?.id || '', customerId: viewOrderForm.presetCustomer || '', trip: ev0?.name || '', status: 'baru', source: 'wa', items: [], receipts: [], shipping: '', discount: '', note: '', pic: ME.id, picName: ME.name, createdAt: Date.now() };
     viewOrderForm.presetCustomer = '';
   }
   o.items.forEach((it) => { it.photos = it.photos || []; if (!num(it.rate)) it.rate = rateOf(it.buyCur) || ''; });
@@ -1421,11 +1421,11 @@ async function viewOrderForm(id) {
   const itemHTML = (it, i) => `
     <div class="item-card" data-i="${i}">
       <div class="item-head"><b>Barang ${i + 1}</b>
-        <div class="row">
-          <button type="button" class="btn sm" data-act="to-product" title="Simpan ke katalog">＋ Katalog</button>
-          ${o.items.length > 1 ? `<button type="button" class="icon-btn" data-act="rm-item" aria-label="Hapus barang">🗑️</button>` : ''}
-        </div></div>
-      <div class="field"><label class="req">Nama barang</label><input class="input" data-k="name" value="${esc(it.name)}" placeholder="mis. Tofu Precious Moisturizing"></div>
+        <div class="row"><button type="button" class="icon-btn" data-act="rm-item" aria-label="Hapus barang">🗑️</button></div></div>
+      ${it.productId ? `<div class="field"><label>Nama barang</label><div class="linked-name"><b>${esc(it.name)}</b><span class="tag ok">✓ dari menu Produk</span></div></div>`
+        : `<div class="alert warn unlinked"><b>⚠ Belum terdaftar di menu Produk.</b> Barang ini tidak akan muncul saat dicari di Produk. Simpan ke Produk dulu sebelum pesanan disimpan.
+            <button type="button" class="btn sm primary" data-act="to-product" style="margin-top:8px">Simpan ke menu Produk</button></div>
+          <div class="field"><label class="req">Nama barang</label><input class="input" data-k="name" value="${esc(it.name)}" placeholder="mis. Tofu Precious Moisturizing"></div>`}
       <div class="two">
         <div class="field"><label class="req">Qty</label><input class="input" data-k="qty" inputmode="numeric" value="${esc(it.qty)}"></div>
         <div class="field"><label>Berat satuan (gram)</label><input class="input" data-k="weight" data-money inputmode="decimal" value="${esc(it.weight)}"></div>
@@ -1479,8 +1479,8 @@ async function viewOrderForm(id) {
 
     <div id="items"></div>
     <div class="btn-col" style="margin-bottom:16px">
-      <button type="button" class="btn" id="addItem">Tambah barang</button>
-      <button type="button" class="btn ghost" id="addFromProduct">Tambah dari katalog produk</button>
+      <button type="button" class="btn primary" id="addFromProduct">＋ Tambah barang dari menu Produk</button>
+      <p class="help" style="text-align:center;margin:0">Barang belum ada? Buat produknya dulu dari daftar pilihan — langsung tersimpan di menu Produk.</p>
     </div>
 
     <section class="card">
@@ -1511,7 +1511,8 @@ async function viewOrderForm(id) {
   const itemsEl = $('#items');
   const cardOf = (i) => $(`.item-card[data-i="${i}"]`, itemsEl);
   const renderItems = async () => {
-    itemsEl.innerHTML = o.items.map(itemHTML).join('');
+    itemsEl.innerHTML = o.items.length ? o.items.map(itemHTML).join('')
+      : `<section class="card empty-items"><div class="big">🛍️</div><b>Belum ada barang</b><p class="help">Pilih barang dari menu Produk. Kalau barangnya belum ada, buat produk baru di daftar pilihan.</p></section>`;
     formatMoneyInputs(itemsEl);
     o.items.forEach((_, i) => updateItemHelp(i));
     await hydratePhotos(itemsEl);
@@ -1602,11 +1603,17 @@ async function viewOrderForm(id) {
     else if (act === 'quick') applySell(i, calcFor(i, true), itemRate(it));
     else if (act === 'apply') applySell(i, calcFor(i), num($('[data-c="rate"]', card).value) || itemRate(it));
     else if (act === 'to-product') {
-      if (!it.name.trim()) return toast('Isi nama barang dulu');
-      const p = { id: 'p_' + uid(), name: it.name.trim(), brand: '', description: it.note || '', buyPrice: it.buyPrice, buyCur: it.buyCur, sellPrice: liveSellIDR(it) || '', weight: it.weight, photo: it.photos[0] || it.productPhoto || '', note: '', published: true, sort: 0, createdAt: Date.now() };
-      await saveRow('products', p);
-      it.productId = p.id;
-      toast('Disimpan ke katalog produk ✓');
+      if (!it.name.trim()) { toast('Isi nama barang dulu'); return $('[data-k="name"]', card)?.focus(); }
+      const same = (await DB.all('products')).find((p) => p.name.trim().toLowerCase() === it.name.trim().toLowerCase());
+      if (same) {
+        it.productId = same.id; it.name = same.name; it.productPhoto = it.productPhoto || same.photo || '';
+        toast('Sudah ada di menu Produk — barang dihubungkan ✓');
+      } else {
+        const p = await quickProductSheet({ evId: o.eventId, name: it.name.trim(), buyPrice: it.buyPrice, buyCur: it.buyCur, sellPrice: liveSellIDR(it) || it.sellPrice, weight: it.weight, photo: it.photos[0] || '', note: it.note });
+        if (!p) return;
+        it.productId = p.id; it.name = p.name; it.productPhoto = p.photo || '';
+      }
+      await renderItems(); updateSum();
     }
   });
 
@@ -1640,14 +1647,13 @@ async function viewOrderForm(id) {
     await renderItems(); updateSum();
     toast('Pengaturan harga mengikuti event ' + ne.name);
   };
-  $('#addItem').onclick = async () => { o.items.push(blankItem(oEv())); await renderItems(); cardOf(o.items.length - 1).scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   $('#addFromProduct').onclick = () => pickProduct(o.eventId, async (p) => {
     const it = { ...blankItem(oEv()), name: p.name, productId: p.id, productPhoto: p.photo || '', buyPrice: p.buyPrice || '', buyCur: p.buyCur || oCfg().currency, weight: p.weight || '', sellPrice: p.sellPrice || '', sellCur: 'IDR' };
     it.rate = await ensureRate(it.buyCur) || '';
-    const last = o.items[o.items.length - 1];
-    if (o.items.length === 1 && !last.name && !num(last.buyPrice)) o.items = [it]; else o.items.push(it);
-    await renderItems(); updateSum(); toast('Produk ditambahkan');
-  });
+    o.items.push(it);
+    await renderItems(); updateSum(); toast('Barang ditambahkan');
+    cardOf(o.items.length - 1)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, { allowCreate: true });
 
   $('#pickCust').onclick = () => pickCustomer(customers, (c) => { o.customerId = c.id; $('#custLbl').textContent = c.name; });
   ['oShip', 'oDisc', 'oPaid'].forEach((k) => { const el = $('#' + k); if (el) el.oninput = updateSum; });
@@ -1659,7 +1665,9 @@ async function viewOrderForm(id) {
     o.status = $('#oStatus').value; o.note = $('#oNote').value;
     o.items = o.items.filter((it) => it.name.trim() || num(it.buyPrice) || num(it.sellPrice));
     if (!o.customerId) { toast('Pilih customer dulu'); return null; }
-    if (!o.items.length) { o.items = [blankItem()]; await renderItems(); toast('Tambahkan minimal 1 barang'); return null; }
+    if (!o.items.length) { await renderItems(); toast('Tambahkan minimal 1 barang dari menu Produk'); return null; }
+    const unl = o.items.findIndex((it) => !it.productId);
+    if (unl >= 0) { await renderItems(); toast(`Barang ${unl + 1} belum terdaftar di menu Produk — tekan "Simpan ke menu Produk" dulu`, 4500); cardOf(unl)?.scrollIntoView({ block: 'center' }); return null; }
     const bad = o.items.findIndex((it) => !it.name.trim() || !(num(it.qty) > 0));
     if (bad >= 0) { await renderItems(); toast(`Lengkapi nama & qty barang ${bad + 1}`); cardOf(bad)?.scrollIntoView({ block: 'center' }); return null; }
     if (['dibeli', 'dikirim', 'selesai'].includes(o.status) && pendingItems(o).length) { toast(`Status "${statusLabel(o.status)}" belum bisa: ${pendingItems(o).length} barang belum dibeli. Centang ✓ / tandai Habis di detail pesanan.`, 4500); return null; }
@@ -1706,16 +1714,25 @@ async function viewOrderForm(id) {
   }));
 }
 
-async function pickProduct(evId, onPick) {
+async function pickProduct(evId, onPick, opt = {}) {
   const inEv = (p) => !evId || !(p.events || []).length || p.events.includes(evId);
   // produk event ini di atas, produk event lain tetap bisa dipilih (ditandai)
   const products = (await DB.all('products')).sort((a, b) => (inEv(b) - inEv(a)) || (a.brand || '').localeCompare(b.brand || '') || a.name.localeCompare(b.name));
-  if (!products.length) return toast('Katalog produk masih kosong');
-  openSheet(`<h3>Pilih produk</h3><input class="input" id="pq" placeholder="Cari produk / brand…"><div class="pick" id="plist"></div>
+  if (!products.length && !opt.allowCreate) return toast('Katalog produk masih kosong');
+  const create = async (name) => { closeSheet(); const p = await quickProductSheet({ evId, name }); if (p) await onPick(p); };
+  openSheet(`<h3>Pilih produk</h3><input class="input" id="pq" placeholder="Cari produk / brand…">
+    ${opt.allowCreate ? '<button type="button" class="btn" id="pNew" style="margin:10px 0">＋ Produk baru (simpan ke menu Produk)</button>' : ''}
+    <div class="pick" id="plist"></div>
     <button class="btn ghost" data-close>Tutup</button>`, (s) => {
     const draw = () => {
       const q = $('#pq', s).value.toLowerCase();
-      $('#plist', s).innerHTML = products.filter((p) => !q || (p.name + ' ' + (p.brand || '')).toLowerCase().includes(q)).slice(0, 80).map((p) => `
+      const hit = products.filter((p) => !q || (p.name + ' ' + (p.brand || '')).toLowerCase().includes(q));
+      if (!hit.length && opt.allowCreate) {
+        $('#plist', s).innerHTML = `<div class="empty">${q ? `“${esc($('#pq', s).value.trim())}” belum ada di menu Produk.` : 'Menu Produk masih kosong.'}
+          <button type="button" class="btn primary" data-new-from-q style="margin-top:12px">＋ Buat produk ${q ? `“${esc($('#pq', s).value.trim())}”` : 'baru'}</button></div>`;
+        return;
+      }
+      $('#plist', s).innerHTML = hit.slice(0, 80).map((p) => `
         <button class="list-item" data-pid-pick="${p.id}">${thumbHTML(p.photo)}
         <div style="flex:1;min-width:0"><div class="title">${esc(p.name)}</div><div class="sub">${p.brand ? esc(p.brand) : ''}${p.buyPrice ? ' · beli ' + fmtCur(p.buyPrice, p.buyCur) : ''}${inEv(p) ? '' : ` · <span style="color:var(--warn)">${esc((p.events || []).map((id) => evById(id)?.name).filter(Boolean).join(', ') || 'event lain')}</span>`}</div></div>
         <div class="amount">${p.sellPrice ? fmtIDR(p.sellPrice) : ''}</div></button>`).join('') || '<div class="empty">Tidak ditemukan</div>';
@@ -1724,11 +1741,85 @@ async function pickProduct(evId, onPick) {
     draw();
     $('#pq', s).oninput = draw;
     $('[data-close]', s).onclick = closeSheet;
+    const pn = $('#pNew', s); if (pn) pn.onclick = () => create($('#pq', s).value.trim());
     $('#plist', s).onclick = async (e) => {
+      if (e.target.closest('[data-new-from-q]')) return create($('#pq', s).value.trim());
       const b = e.target.closest('[data-pid-pick]'); if (!b) return;
       closeSheet();
       await onPick(products.find((x) => x.id === b.dataset.pidPick));
     };
+  });
+}
+
+/* Buat produk cepat dari form pesanan — langsung tersimpan di menu Produk.
+   Resolve: produk tersimpan (atau produk lama bernama sama), atau null bila batal. */
+function quickProductSheet(pre = {}) {
+  return new Promise(async (resolve) => {
+    let done = false; const finish = (v) => { if (done) return; done = true; resolve(v); };
+    const ev = evById(pre.evId) || null; const cfg = evCfg(ev);
+    const all = await DB.all('products');
+    const brands = [...new Set(all.filter((p) => !pre.evId || (p.events || []).includes(pre.evId)).map((p) => (p.brand || '').trim()).filter(Boolean))].sort().slice(0, 12);
+    const cur0 = pre.buyCur || cfg.currency || 'IDR';
+    let photo = pre.photo || '';
+    openSheet(`<h3>Produk baru</h3>
+      <p class="help" style="margin-top:-6px">Tersimpan di menu Produk${ev ? ' · event ' + esc(evLabel(ev)) : ''}, lalu langsung masuk ke pesanan.</p>
+      <div class="field"><label class="req">Nama produk</label><input class="input" id="qpName" value="${esc(pre.name || '')}" placeholder="mis. Tofu Precious Moisturizing"></div>
+      <div class="two">
+        <div class="field"><label>Brand</label><input class="input" id="qpBrand" autocapitalize="characters" value="${esc(pre.brand || '')}"></div>
+        <div class="field"><label>Kategori</label><select class="input" id="qpCat"><option value="">—</option>${categories().map((c) => `<option>${esc(c.name)}</option>`).join('')}</select></div>
+      </div>
+      ${brands.length ? `<div class="chips" style="flex-wrap:wrap;margin:-6px 0 12px">${brands.map((b) => `<button type="button" class="chip" data-qb="${esc(b)}">${esc(b)}</button>`).join('')}</div>` : ''}
+      <div class="field">
+        <div class="money-row"><label class="label-row">Harga beli satuan</label><label class="label-row">Mata uang</label></div>
+        <div class="money-row"><input class="input" id="qpBuy" data-money data-dec="2" inputmode="decimal" value="${esc(pre.buyPrice || '')}" placeholder="0"><select class="input" id="qpCur">${curOptions(cur0)}</select></div>
+      </div>
+      <div class="field"><label class="req">Harga jual (Rp)</label>
+        <div class="row"><input class="input grow" id="qpSell" data-money inputmode="decimal" value="${esc(pre.sellPrice || '')}" placeholder="0"><button type="button" class="btn sm" id="qpCalc">Hitung</button></div>
+        <div class="help" id="qpHelp">Hitung memakai kurs & fee event.</div></div>
+      <div class="field"><label>Foto (opsional)</label><div class="photos" id="qpPh"></div></div>
+      <div class="field"><label>Deskripsi singkat</label><input class="input" id="qpDesc" value="${esc(pre.note || '')}" placeholder="Varian, ukuran, isi…"></div>
+      <div class="alert warn" id="qpDup" hidden></div>
+      <div class="btn-col"><button class="btn primary" id="qpSave">Simpan ke Produk & tambahkan</button><button class="btn ghost" id="qpCancel">Batal</button></div>`, async (s) => {
+      formatMoneyInputs(s);
+      const drawPh = async () => { $('#qpPh', s).innerHTML = photo ? photoTiles([photo], true) : photoAdd('qp', 'Galeri'); await hydratePhotos($('#qpPh', s)); };
+      await drawPh();
+      $('#qpPh', s).onchange = async (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; photo = (await savePhotos([f]))[0]; drawPh(); };
+      $('#qpPh', s).onclick = (e) => { if (e.target.closest('[data-rm-photo]')) { e.preventDefault(); photo = ''; drawPh(); } };
+      $$('[data-qb]', s).forEach((b) => b.onclick = () => { $('#qpBrand', s).value = b.dataset.qb; });
+      $('#qpCalc', s).onclick = async () => {
+        const cur = $('#qpCur', s).value; const buy = num($('#qpBuy', s).value);
+        if (!buy) return toast('Isi harga beli dulu');
+        const rate = cur === 'IDR' ? 1 : (lockedRate(cur, ev) || await ensureRate(cur));
+        if (!rate) return toast('Kurs belum ada — cek koneksi');
+        const c = calcSell({ buy, rate, weightG: 0, fee: cfg.fee, shipPerKg: 0, rounding: cfg.rounding });
+        $('#qpSell', s).value = c.sell; formatMoneyInputs(s);
+        $('#qpHelp', s).textContent = `Modal ${fmtIDR(c.modal)} + fee ${fmtIDR(c.fee)} = ${fmtIDR(c.sell)}`;
+      };
+      $('#qpCancel', s).onclick = () => { finish(null); closeSheet(); };
+      $('#qpSave', s).onclick = async () => {
+        const name = $('#qpName', s).value.trim();
+        if (!name) { toast('Isi nama produk'); return $('#qpName', s).focus(); }
+        if (!num($('#qpSell', s).value)) { toast('Isi harga jual'); return $('#qpSell', s).focus(); }
+        const same = all.find((p) => p.name.trim().toLowerCase() === name.toLowerCase());
+        if (same) {
+          const box = $('#qpDup', s);
+          box.hidden = false;
+          box.innerHTML = `<b>"${esc(same.name)}" sudah ada di menu Produk.</b> Pakai produk itu supaya tidak dobel, atau ubah nama produk baru.
+            <button type="button" class="btn sm primary" id="qpUse" style="margin-top:8px">Pakai produk yang sudah ada</button>`;
+          $('#qpUse', s).onclick = () => { finish(same); closeSheet(); };
+          box.scrollIntoView({ block: 'center' });
+          return;
+        }
+        const p = { id: 'p_' + uid(), name, brand: $('#qpBrand', s).value.trim(), category: $('#qpCat', s).value, description: $('#qpDesc', s).value.trim(),
+          buyPrice: num($('#qpBuy', s).value) || '', buyCur: $('#qpCur', s).value, sellPrice: num($('#qpSell', s).value), weight: pre.weight || '',
+          photo, photos: photo ? [photo] : [], note: '', events: pre.evId ? [pre.evId] : [], badge: '', featured: false, published: true, sort: 0, createdAt: Date.now() };
+        await saveRow('products', p);
+        finish(p); closeSheet(); toast('Produk tersimpan di menu Produk ✓');
+      };
+      $('#qpName', s).oninput = () => { $('#qpDup', s).hidden = true; };
+      sheet.onclose = () => finish(null);
+      $('#qpName', s).focus();
+    });
   });
 }
 
