@@ -2753,6 +2753,8 @@ async function viewSettings() {
 
       <div id="bankRows"></div>
       <button class="btn sm" type="button" id="bankAdd" style="margin-bottom:12px">+ Tambah rekening</button>
+      <div class="field"><label>Gambar QRIS (opsional)</label><div class="photos" id="qrisPh"></div>
+        <div class="help">Upload foto/screenshot QRIS toko (GoBiz, DANA Bisnis, bank, dll). Tampil di invoice PDF di samping rekening. Pastikan QR terlihat utuh & tajam.</div></div>
       <div class="field" style="margin-bottom:0"><label>Catatan pembayaran (opsional)</label><textarea class="input" id="sInv" rows="2" placeholder="mis. Kirim bukti transfer via WhatsApp ya kak">${esc(S.invoiceNote || '')}</textarea></div>
     </section>
 
@@ -2831,11 +2833,19 @@ async function viewSettings() {
     $('#bankAdd').onclick = () => { const l = readBanks(true); if (l.length < 3) { l.push({}); draw(l); } };
     br.onclick = (e) => { const rm = e.target.closest('[data-bank-rm]'); if (!rm) return; rm.closest('.bank-row').remove(); if (!$('.bank-row', br)) draw([{}]); $('#bankAdd').hidden = false; FORM_DIRTY = true; };
   }
+  let qris = S.qris || '';
+  const qp = $('#qrisPh');
+  if (qp) {
+    const drawQ = async () => { qp.innerHTML = qris ? `<div class="photo" style="width:150px;height:auto;aspect-ratio:auto"><img data-pid="${esc(qris)}" data-zoom alt="QRIS" style="width:100%;height:auto;object-fit:contain"><button type="button" data-rm-photo="1" aria-label="Hapus QRIS">✕</button></div>` : photoAdd('qris', 'Galeri'); await hydratePhotos(qp); };
+    await drawQ();
+    qp.onchange = async (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; FORM_DIRTY = true; qris = (await savePhotos([f], { max: 1400, q: 0.92 }))[0]; await drawQ(); toast('QRIS ditambahkan — tekan Simpan pengaturan'); };
+    qp.addEventListener('click', (e) => { if (e.target.closest('[data-rm-photo]')) { e.preventDefault(); qris = ''; FORM_DIRTY = true; drawQ(); } });
+  }
   on('#sTplReset', () => { $('#sTpl').value = DEFAULT_TEMPLATE; });
   on('#sSave', async () => {
     Object.assign(S, {
       business: $('#sBiz').value.trim() || 'KuyTitip', ownerWa: normPhone($('#sWa').value),
-      webUrl: $('#sWeb').value.trim(), senderCity: $('#sCity').value.trim(), invoiceNote: $('#sInv').value.trim(), banks: readBanks(), template: $('#sTpl').value || DEFAULT_TEMPLATE,
+      webUrl: $('#sWeb').value.trim(), senderCity: $('#sCity').value.trim(), invoiceNote: $('#sInv').value.trim(), banks: readBanks(), qris, template: $('#sTpl').value || DEFAULT_TEMPLATE,
       categories: $('#sCats').value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
         const m = l.match(/^(\p{Extended_Pictographic}[\u{FE0F}\u{200D}\p{Extended_Pictographic}]*)\s*(.+)$/u);
         return m ? { icon: m[1], name: m[2].trim() } : { icon: '🛍️', name: l };
@@ -2887,6 +2897,21 @@ async function pdfThumb(id, size = 240, ratio = 1) {
     g.drawImage(bmp, (CWp - w) / 2, (CHp - h) / 2, w, h);
     return c.toDataURL('image/jpeg', 0.78);
   } catch (e) { return ''; }
+}
+// gambar utuh (tanpa crop) untuk PDF — dipakai QRIS
+async function pdfImage(id, maxPx = 1000) {
+  if (!id) return null;
+  try {
+    let src = photoCache.get(id);
+    if (!src && !/^https?:|^data:/.test(id)) { const ph = await DB.get('photos', id); if (ph && ph.data) src = ph.data; }
+    if (!src) src = photoUrl(id);
+    const bmp = await createImageBitmap(await (await fetch(src)).blob());
+    const k = Math.min(1, maxPx / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = false;
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    return { data: c.toDataURL('image/jpeg', 0.95), w: c.width, h: c.height };
+  } catch (e) { return null; }
 }
 // font PDF standar hanya mendukung huruf Latin — buang emoji & karakter lain agar tidak jadi simbol aneh
 const pdfTxt = (x) => String(x ?? '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[^\x09\x0A\x20-\xFF\u2013\u2014\u2026\u2022]/gu, '').replace(/[ \t]+$/gm, '').trim();
@@ -3028,11 +3053,22 @@ async function buildInvoicePDF(o, cu, pays) {
     y += 3;
   }
   const banks = (S.banks || []).filter((b) => b.number);
-  if (banks.length || S.invoiceNote) {
-    const note = S.invoiceNote ? doc.splitTextToSize(pdfTxt(S.invoiceNote), CW - 8) : [];
-    const h = 10 + banks.length * 10 + (note.length ? note.length * 4.6 + 2 : 0);
+  const qr = S.qris ? await pdfImage(S.qris, 1000) : null;
+  if (banks.length || S.invoiceNote || qr) {
+    // QRIS di kolom kanan kotak pembayaran (lebar 44 mm, tinggi ikut proporsi, maks 62 mm)
+    let qw = 0, qh = 0;
+    if (qr) { qw = 44; qh = qw * qr.h / qr.w; if (qh > 62) { qh = 62; qw = qh * qr.w / qr.h; } }
+    const textW = CW - 8 - (qr ? qw + 8 : 0);
+    const note = S.invoiceNote ? doc.splitTextToSize(pdfTxt(S.invoiceNote), textW) : [];
+    const h = Math.max(10 + banks.length * 10 + (note.length ? note.length * 4.6 + 2 : 0), qr ? qh + 15 : 0);
     if (y + h > 280) { doc.addPage(); y = M; }
     doc.setFillColor(253, 236, 234); doc.roundedRect(M, y, CW, h, 2, 2, 'F');
+    if (qr) {
+      const qx = M + CW - 4 - qw;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...RED); doc.text('Scan QRIS', qx + qw / 2, y + 6, { align: 'center' });
+      doc.setFillColor(255, 255, 255); doc.rect(qx - 1, y + 8.5, qw + 2, qh + 2, 'F');
+      doc.addImage(qr.data, 'JPEG', qx, y + 9.5, qw, qh);
+    }
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...RED); doc.text(t.due > 0 ? 'Pembayaran / pelunasan ke' : 'Info pembayaran', M + 4, y + 6);
     let yy = y + 12;
     banks.forEach((b) => {
@@ -3043,6 +3079,7 @@ async function buildInvoicePDF(o, cu, pays) {
       if (b.name) doc.text(pdfTxt('a.n. ' + b.name), M + 42, yy + 4.2);
       yy += 10;
     });
+    if (!banks.length && qr) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...INK); doc.text(doc.splitTextToSize('Scan kode QRIS di samping dengan aplikasi e-wallet atau m-banking, lalu masukkan nominal sesuai tagihan.', textW), M + 4, yy); yy += 14; }
     if (note.length) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...INK); doc.text(note, M + 4, yy); }
     y += h + 5;
   }
