@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta name="robots" content="noindex" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>Katalog Jastip</title>
+  <meta name="description" content="Katalog jastip — produk original langsung dari tokonya. Pilih barang, masukkan keranjang, kirim pesanan lewat WhatsApp." />
+  <link rel="icon" href="../icon.png" />
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+  <meta property="og:image" content="logo.png" />
+  <link rel="stylesheet" href="toko.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-in">
+      <a class="logo" href="#top" aria-label="Beranda">
+        <img class="logo-img" src="../logo.png" alt="" width="44" height="44">
+        <span class="logo-txt"><b id="biz">Katalog Jastip</b><small>ORI · LANGSUNG DARI TOKONYA</small></span>
+      </a>
+      <nav class="links" aria-label="Menu">
+        <a href="#top" class="on">Beranda</a>
+        <a href="#produk">Produk</a>
+        <a href="#jadwal">Jadwal</a>
+        <a href="#cara">Cara Order</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="nav-act">
+        <button class="icon-btn" id="myOrdersBtn" type="button" aria-label="Pesanan saya" title="Pesanan saya">
+          <svg viewBox="0 0 24 24"><path d="M7 3h10a1 1 0 0 1 1 1v17l-3-2-3 2-3-2-3 2V4a1 1 0 0 1 1-1z"/><path d="M9 8h6M9 12h6"/></svg>
+        </button>
+        <button class="icon-btn" id="cartBtn" type="button" aria-label="Keranjang">
+          <svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg>
+          <b class="count" id="cartCount" hidden>0</b>
+        </button>
+        <a class="btn-wa-top" id="chatTop" href="#" target="_blank" rel="noopener" hidden>Chat Admin</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="wrap">
+      <div class="ev-tabs" id="evTabs" hidden></div>
+      <section class="hero" id="hero"><div class="hero-skel"></div></section>
+
+      <form class="search" id="searchForm" role="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="q" type="search" placeholder="Cari produk, merek atau kategori…" aria-label="Cari produk" autocomplete="off" />
+        <button type="submit">Cari</button>
+      </form>
+
+      <div class="cats" id="cats"></div>
+
+      <div class="brand-bar" id="brandSec" hidden>
+        <div class="brand-bar-head"><h2>Brand Favorit</h2><button type="button" class="brand-reset" id="brandReset" hidden>Reset ✕</button></div>
+        <div class="brands" id="brands"></div>
+      </div>
+
+      <section id="featuredSec" class="sec" hidden>
+        <div class="sec-head"><h2>Produk Pilihan</h2><a href="#produk" class="more">Lihat Semua →</a></div>
+        <div class="grid" id="featured"></div>
+      </section>
+
+      <section id="produk" class="sec">
+        <div class="sec-head"><h2 id="prodTitle">Semua Produk</h2><span class="muted" id="prodCount"></span></div>
+        <div class="grid" id="grid"></div>
+      </section>
+
+
+      <section class="sec" id="jadwal">
+        <div class="sec-head"><h2>Jadwal Jastip</h2></div>
+        <div class="sched" id="sched"></div>
+      </section>
+
+      <section class="sec" id="cara">
+        <div class="sec-head"><h2>Cara Order</h2></div>
+        <ol class="steps-vis">
+          <li><img src="../img/cara-1.webp" width="437" height="515" loading="lazy" alt="1. Pilih barang — pilih event jastip, lalu masukkan barang ke keranjang."></li>
+          <li><img src="../img/cara-2.webp" width="446" height="515" loading="lazy" alt="2. Kirim pesanan — isi nama & nomor WhatsApp, tidak perlu daftar akun."></li>
+          <li><img src="../img/cara-3.webp" width="437" height="515" loading="lazy" alt="3. Konfirmasi admin — admin cek stok & ongkir, lalu kirim tagihan lewat WhatsApp."></li>
+          <li><img src="../img/cara-4.webp" width="439" height="515" loading="lazy" alt="4. Lacak & terima — pantau status & foto belanja lewat link lacak pesanan."></li>
+        </ol>
+      </section>
+
+      <section class="sec" id="faq">
+        <div class="sec-head"><h2>FAQ</h2></div>
+        <div class="faq" id="faqList"></div>
+      </section>
+
+      <footer class="foot">
+        <div><b id="bizFoot">Katalog Jastip</b><br><span class="muted">Produk original, dibeli langsung di toko resmi.</span></div>
+        <a class="btn-wa" id="chatFoot" href="#" target="_blank" rel="noopener" hidden>💬 Chat admin di WhatsApp</a>
+      </footer>
+    </div>
+  </main>
+
+  <nav class="bottom" aria-label="Navigasi">
+    <a href="#top" class="on"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>Beranda</a>
+    <a href="#produk"><svg viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Produk</a>
+    <button type="button" id="cartBtn2"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg>Keranjang<b class="count" id="cartCount2" hidden>0</b></button>
+    <button type="button" id="myOrdersBtn2"><svg viewBox="0 0 24 24"><path d="M7 3h10a1 1 0 0 1 1 1v17l-3-2-3 2-3-2-3 2V4a1 1 0 0 1 1-1z"/><path d="M9 8h6M9 12h6"/></svg>Pesanan</button>
+    <a href="#" id="chatBottom" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>Bantuan</a>
+  </nav>
+
+  <div class="cartbar" id="cartbar" hidden>
+    <div><b id="cartTotal">Rp 0</b><small id="cartInfo">0 barang</small></div>
+    <button id="openCart" type="button">Lihat keranjang</button>
+  </div>
+
+  <dialog class="sheet" id="sheet"></dialog>
+
+  <script src="../vendor/supabase.js"></script>
+  <script src="../config.js"></script>
+  <script src="../toko.js"></script>
+</body>
+</html>
